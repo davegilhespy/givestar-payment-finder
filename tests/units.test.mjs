@@ -1,3 +1,6 @@
+import { explain, tidyAddress, tidyCertificate } from '../lib/db.mjs';
+import tls from 'node:tls';
+import { execFileSync } from 'node:child_process';
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { zipSync, strToU8 } from 'fflate';
 import { findBankDetails, readHtml, hasCharityNumber, tooComplex } from '../lib/extract.mjs';
@@ -69,4 +72,15 @@ test('the authenticator step is on unless REQUIRE_MFA is exactly no', () => {
     process.env.REQUIRE_MFA = ' No '; assert.doesNotThrow(() => checkClaims(one, now));
     assert.throws(() => checkClaims({ aal: 'aal1', amr: [{ timestamp: now - 90000 }] }, now), /ended/);
   } finally { delete process.env.REQUIRE_MFA; }
+});
+
+test('a badly pasted certificate is repaired and setting errors never show the password', () => {
+  const good = execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', '/dev/null', '-days', '2', '-subj', '/CN=t'], { stdio: ['ignore', 'pipe', 'ignore'] }).toString();
+  for (const v of [good, good.replace(/\n/g, ' '), good.replace(/\n/g, ''), good.replace(/\n/g, '\\n'), good.replace(/\n/g, '\r\n'), `"${good}"`, good + good]) assert.doesNotThrow(() => tls.createSecureContext({ ca: tidyCertificate(v) }));
+  assert.equal(tidyCertificate(good.replace(/\n/g, ' ')).trim(), good.trim());
+  for (const v of ['', 'x', good.replace(/-----.*?-----/g, ''), good.slice(0, 500)]) assert.throws(() => tidyCertificate(v), /DATABASE_CA/);
+  const at = (p, h = 'aws-0-eu-west-1.pooler.supabase.com:6543') => `postgresql://postgres.abc:${p}@${h}/postgres`;
+  assert.equal(tidyAddress(` "${at('s3cret')}?sslmode=require" `), at('s3cret'));
+  for (const v of [at('s3c#ret'), at('s3c/ret'), at('s3c%ret'), at('[s3cret]'), at('[YOUR-PASSWORD]'), at('s3cret', 'db.abc.supabase.co:5432'), 'https://abc.supabase.co', '']) assert.throws(() => tidyAddress(v), (e) => /DATABASE_URL/.test(explain(e)) && !/s3c/.test(JSON.stringify(e, Object.getOwnPropertyNames(e))));
+  assert.match(explain({ code: '28P01' }), /password/); assert.match(explain({ code: '42P01' }), /schema\.sql/); assert.equal(explain(new Error('other')), null);
 });
