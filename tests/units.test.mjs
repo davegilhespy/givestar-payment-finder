@@ -61,3 +61,12 @@ test('hostile pages are refused and the worst allowed page is still quick', () =
   const t = Date.now(); for (const h of ['<div>'.repeat(790) + 'x', '<div>a</div>'.repeat(29000), '<p>'.repeat(59000)]) { assert.ok(!tooComplex(h)); readHtml(h, 'https://a.org.uk/'); }
   assert.ok(Date.now() - t < 15000, `${Date.now() - t}ms`);
 });
+
+test('the authenticator step is on unless REQUIRE_MFA is exactly no', () => {
+  const now = 1e9, one = { aal: 'aal1', amr: [{ timestamp: now - 60 }] };
+  try {
+    for (const v of ['', 'yes', 'false', 'nope']) { process.env.REQUIRE_MFA = v; assert.throws(() => checkClaims(one, now), /Two-factor/); }
+    process.env.REQUIRE_MFA = ' No '; assert.doesNotThrow(() => checkClaims(one, now));
+    assert.throws(() => checkClaims({ aal: 'aal1', amr: [{ timestamp: now - 90000 }] }, now), /ended/);
+  } finally { delete process.env.REQUIRE_MFA; }
+});

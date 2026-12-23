@@ -22,8 +22,9 @@ Upload each month's payout CSV. Charities paid before get their stored details. 
 | `WORKER_SECRET` | A random string of 32 or more characters |
 | `CRAWLER_CONTACT` | A web page or mailbox shown to website owners. Choose one you monitor |
 | `BRAVE_SEARCH_KEY` | Optional, recommended. Finds missing websites, bank details on pages not linked from Donate, and JustGiving or similar pages showing the charity's number. Paid service, up to three lookups per charity searched |
+| `REQUIRE_MFA` | Optional. `no` turns off the authenticator app step for the pilot. Remove it and redeploy to turn it back on |
 
-5. **First sign-in** asks each person to set up an authenticator app.
+5. **First sign-in** asks each person to set up an authenticator app, unless `REQUIRE_MFA` is `no`.
 
 ## Each month
 

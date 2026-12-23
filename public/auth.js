@@ -1,4 +1,4 @@
-// Password plus authenticator app. The session lives in this tab only and ends when the browser closes.
+// Password plus authenticator app, unless REQUIRE_MFA is "no" in Netlify. The session lives in this tab only and ends when the browser closes.
 const cfg = await (await fetch('/config.json')).json();
 if (!cfg.url) throw new Error('SUPABASE_URL is not set in Netlify.');
 const sb = window.supabase.createClient(cfg.url, cfg.anonKey, { auth: { storage: window.sessionStorage, persistSession: true, autoRefreshToken: true } });
@@ -10,6 +10,7 @@ export async function ensureSignedIn(root) {
   for (;;) {
     const { data: { session } } = await sb.auth.getSession();
     if (!session) { await passwordForm(root); continue; }
+    if (cfg.mfa === false) return;
     const { data } = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
     if (data?.currentLevel === 'aal2') return;
     await codeForm(root);
